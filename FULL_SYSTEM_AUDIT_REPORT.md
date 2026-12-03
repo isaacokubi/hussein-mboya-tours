@@ -1,7 +1,7 @@
 # Full System Audit Report
 
 **Audit date:** 2026-12-03  
-**Repository state:** branch `codex/full-system-audit-mpesa-production-hardening`, base commit `f82661e884cae968076446c26e9580fe33bf2fe2`  
+**Repository state:** branch `codex/full-system-audit-mpesa-production-hardening`, source audit started at `f82661e884cae968076446c26e9580fe33bf2`, then merged latest `main` through `edcec61e08790f98e473923c99f1daf7965b5a2f`
 **Scope:** React/Vite client, Express/Mongoose API, payment and accounting paths, tenant controls, CI/deployment configuration and existing documentation/tests.
 
 ## Executive result
@@ -40,8 +40,8 @@ Booking and hospitality lifecycles use MongoDB sessions/transactions and call le
 
 ## Tests and deployment evidence
 
-- `cd server && npm run test:mpesa`: **PASS**, 13 test files, 0 failures (mocked/local tests only).
-- Backend `npm test`: **PASS**, 354 passed, 5 opt-in database integration tests skipped, 0 failed. Explicit integration URI variables were unset and local listener tests ran outside the sandbox; no production database was used.
+- `cd server && npm run test:mpesa`: **PASS**, 14 test files, 0 failures (mocked/local tests only).
+- Backend `npm test`: **PASS**, 372 passed, 5 opt-in database integration tests skipped, 0 failed. Explicit integration URI variables were unset and local listener tests ran outside the sandbox; no production database was used.
 - `cd server && npm run check:all`: **PASS**.
 - `cd client && npm run lint`: **PASS**; `npm run build`: **PASS**.
 - Playwright suites and `npm ci`: **NOT RUN**. Browser suites need a controlled running environment; already-installed dependencies were used for local checks.
@@ -50,7 +50,7 @@ Booking and hospitality lifecycles use MongoDB sessions/transactions and call le
 
 ## Pull request #220
 
-PR #220 is open and unmerged, based on older commit `f8cd729...`; it is marked non-mergeable at the time inspected. Its checkout response unwrapping and canonical status parsing are already present in the current checkout (`client/src/pages/Checkout.jsx`). The dedicated client query action, subscription provider-query throttling, offline public catalogue support, CI MongoDB image changes and broad system guide were not cherry-picked in this pass: they require independent regression review and are not necessary to fix the confirmed callback defect. Do not merge the stale branch wholesale.
+PR #220 was open and unmerged when inspected; it is based on an older commit. Its checkout response unwrapping and canonical status parsing are already present in the audited checkout. The dedicated query action and no-blind-retry behavior were independently implemented here. Other offline-catalogue, CI-image and broad guide changes were not cherry-picked. During this work, latest `main` advanced by 16 commits and included an authenticated tenant-scoped Sandbox booking lookup; that main update was merged into this branch and its added M-Pesa service tests passed. The branch now includes latest `main` without rewriting or force-pushing. Draft PR #252 contains the implementation.
 
 ## Overall disposition
 

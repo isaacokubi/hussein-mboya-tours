@@ -25,7 +25,7 @@ Statuses distinguish local tests from actual provider evidence. A passing mock i
 
 ## Local automated evidence
 
-`cd server && npm run test:mpesa` completed successfully: **13 test files passed, 0 failed**. Full backend suite: **354 passed, 5 opt-in database integration tests skipped, 0 failed**. These commands exercise local mocks/contracts and do not contact Daraja or claim a payment.
+`cd server && npm run test:mpesa` completed successfully: **14 test files passed, 0 failed**. Full backend suite: **372 passed, 5 opt-in database integration tests skipped, 0 failed**. These commands exercise local mocks/contracts and do not contact Daraja or claim a payment.
 
 The separate provider command is `cd server && npm run test:mpesa:sandbox`. It is guarded by an explicit confirmation value, isolated test database name and non-production HTTPS test host. It was not run because no authorized Sandbox inputs were provided. It submits a Sandbox STK request; its acceptance response alone is not lifecycle PASS evidence.
 

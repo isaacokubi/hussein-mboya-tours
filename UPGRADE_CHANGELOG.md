@@ -9,11 +9,12 @@
 - Added a callback lifecycle contract regression test for persistence-before-processing and retryable failure behavior.
 - Added `npm run test:mpesa` for the focused local M-Pesa test set.
 - Added full audit, technical audit, sandbox acceptance, production readiness and required configuration reports.
+- Merged latest `main` through `edcec61` into the branch without rewriting/force-pushing; the added tenant-scoped Sandbox booking lookup and M-Pesa service tests were reviewed and pass.
 
 ## Verification
 
-- `cd server && npm run test:mpesa` — PASS, 13 files, 0 failures (local mock/contract evidence only).
-- `cd server && npm test` — PASS, 354 tests passed, 5 opt-in database integration tests skipped, 0 failed; database integration URI variables unset.
+- `cd server && npm run test:mpesa` — PASS, 14 files, 0 failures (local mock/contract evidence only).
+- `cd server && npm test` — PASS, 372 tests passed, 5 opt-in database integration tests skipped, 0 failed; database integration URI variables unset.
 - `cd server && npm run check:all` — PASS.
 - `cd client && npm run lint && npm run build` — PASS.
 - `cd server && npm run test:mpesa:sandbox` — NOT RUN; requires explicitly supplied isolated Sandbox inputs. This command submits an STK request and is only for an authorized Sandbox run.
