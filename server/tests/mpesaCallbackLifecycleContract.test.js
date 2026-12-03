@@ -23,6 +23,17 @@ test("M-Pesa callback is tenant-resolved and integrity-protected before processi
   assert.match(routes, /router\.post\("\/callback", validateMpesaCallbackPayload, resolveMpesaCallbackTenant, verifyMpesaCallbackIntegrity, subscriptionMpesaCallback\)/);
 });
 
+test("booking and subscription callbacks persist provider payloads and return retryable errors on processing failures", () => {
+  const bookingController = read("controllers/mpesaController.js");
+  const subscriptionController = read("controllers/subscriptionMpesaCallbackController.js");
+  assert.match(bookingController, /payment\.callbackResponse=stkCallback; payment\.callbackReceivedAt=payment\.callbackReceivedAt\|\|new Date\(\); await payment\.save\(\)/);
+  assert.match(bookingController, /Callback processing failed; retry delivery/);
+  assert.match(subscriptionController, /callbackReceivedAt: new Date\(\)/);
+  assert.match(subscriptionController, /Callback processing failed; retry delivery/);
+  assert.doesNotMatch(bookingController, /catch\(error\)\{console\.error\("MPESA CALLBACK ERROR:"[^}]+return res\.json\(\{ResultCode:0/);
+  assert.doesNotMatch(subscriptionController, /catch \(error\)[\s\S]*?return res\.json\(\{ ResultCode: 0, ResultDesc: "Accepted" \}\)/);
+});
+
 // Perform the side effect or state update expressed on the following line.
 test("failed and successful M-Pesa callbacks are both checked against Daraja", () => {
   // Declare integrity for use by the surrounding module or function.

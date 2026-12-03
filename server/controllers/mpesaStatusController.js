@@ -11,6 +11,18 @@ import { mergeTenantFilter, requireTenantId } from "../tenancy/context.js";
 import { queryStkPush, classifyStkQueryResult } from "../services/mpesaQueryService.js";
 // Load ../services/paymentLifecycleService.js so this module can use its exported dependencies.
 import { failBookingPayment } from "../services/paymentLifecycleService.js";
+import { getTenantMpesaConfig } from "../services/paymentGatewayService.js";
+
+const publicPaymentStatus = (payment) => ({
+  amount: payment.amount,
+  currency: payment.currency || "KES",
+  status: payment.status,
+  phoneNumber: payment.phoneNumber ? `${String(payment.phoneNumber).slice(0, 5)}••••${String(payment.phoneNumber).slice(-2)}` : "",
+  mpesaReceiptNumber: payment.mpesaReceiptNumber || "",
+  providerEnvironment: payment.providerEnvironment || "",
+  failureReason: payment.failureReason || "",
+  createdAt: payment.createdAt,
+});
 
 // Declare isStaff for use by the surrounding module or function.
 const isStaff = (user) => {
@@ -28,6 +40,7 @@ export const createMpesaStatusHandlers = ({
   findPayment = (req, checkoutRequestID) => Payment.findOne(mergeTenantFilter(req, { $or: [{ checkoutRequestID }, { checkoutRequestId: checkoutRequestID }] })),
   findBooking = (req, payment) => Booking.findOne(mergeTenantFilter({ _id: payment.booking })),
   queryProvider = queryStkPush,
+  getProviderConfig = getTenantMpesaConfig,
   classifyResult = classifyStkQueryResult,
   failPayment = failBookingPayment,
   now = () => new Date(),
@@ -54,11 +67,14 @@ export const createMpesaStatusHandlers = ({
       // Check the condition (["completed", "failed", "cancelled", "refunded"].includes(payment.stat) and run the matching branch.
       if (["completed", "failed", "cancelled", "refunded"].includes(payment.status)) {
         // Return the result of res.json() to the caller.
-        return res.json({ success: true, data: { paymentStatus: payment.status, providerQueried: false, payment } });
+        return res.json({ success: true, data: { paymentStatus: payment.status, providerQueried: false, payment: publicPaymentStatus(payment) } });
       }
 
       // Declare providerResponse for use by the surrounding module or function.
-      const providerResponse = await queryProvider(checkoutRequestID);
+      const providerConfig = payment.providerEnvironment
+        ? await getProviderConfig({ environment: payment.providerEnvironment, allowDisabled: true })
+        : undefined;
+      const providerResponse = await queryProvider(checkoutRequestID, providerConfig);
       // Declare resultCode for use by the surrounding module or function.
       const resultCode = String(providerResponse?.ResultCode ?? "");
       // Declare providerStatus for use by the surrounding module or function.
@@ -111,7 +127,7 @@ export const createMpesaStatusHandlers = ({
       }
 
       // Return the result of res.json() to the caller.
-      return res.json({ success: true, data: { paymentStatus: payment.status, providerStatus, providerQueried: true, providerResponse, payment } });
+      return res.json({ success: true, data: { paymentStatus: payment.status, providerStatus, providerQueried: true, payment: publicPaymentStatus(payment) } });
     } catch (error) {
       // Return the result of next() to the caller.
       return next(error);

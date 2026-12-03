@@ -34,6 +34,10 @@ export const subscriptionMpesaCallback = async (req, res) => {
     // Check the condition (["completed", "failed", "cancelled"].includes(payment.status)) and run the matching branch.
     if (["completed", "failed", "cancelled"].includes(payment.status)) return res.json({ ResultCode: 0, ResultDesc: "Already processed" });
 
+    // Store the verified provider callback before applying subscription state changes.
+    payment.metadata = { ...(payment.metadata || {}), callbackResponse: stkCallback, callbackReceivedAt: new Date() };
+    await payment.save();
+
     // Declare resultCode for use by the surrounding module or function.
     const resultCode = Number(stkCallback?.ResultCode);
     // Check the condition (resultCode !== 0) and run the matching branch.
@@ -95,7 +99,7 @@ export const subscriptionMpesaCallback = async (req, res) => {
   } catch (error) {
     // Perform the side effect or state update expressed on the following line.
     console.error("SUBSCRIPTION MPESA CALLBACK ERROR:", { code: error?.code || "CALLBACK_PROCESSING_FAILED" });
-    // Return the result of res.json() to the caller.
-    return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+    // Acknowledge only after persistence and activation succeed so Daraja can retry transient failures.
+    return res.status(503).json({ ResultCode: 1, ResultDesc: "Callback processing failed; retry delivery." });
   }
 };
