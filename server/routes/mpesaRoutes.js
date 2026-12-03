@@ -41,7 +41,7 @@ router.post("/callback", validateMpesaCallbackPayload, resolveMpesaCallbackTenan
 // Perform the side effect or state update expressed on the following line.
 router.get("/status/:checkoutRequestId", protect, checkCheckoutStatus);
 // Perform the side effect or state update expressed on the following line.
-router.get("/query/:checkoutRequestId", protect, queryMpesaPayment);
+router.get("/query/:checkoutRequestId", protect, paymentInitiationLimit, queryMpesaPayment);
 // Perform the side effect or state update expressed on the following line.
 router.get("/verify/:bookingId", protect, verifyBookingPayment);
 // Perform the side effect or state update expressed on the following line.

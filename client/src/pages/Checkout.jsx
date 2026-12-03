@@ -14,7 +14,7 @@ import { createBooking, getBookingById, updateBookingTravelDate } from "../api/b
 // Load ../api/customTourApi so this module can use its exported dependencies.
 import { getMyCustomTourRequests } from "../api/customTourApi";
 // Load ../api/mpesaApi so this module can use its exported dependencies.
-import { initiateMpesa, checkPaymentStatus } from "../api/mpesaApi";
+import { initiateMpesa, checkPaymentStatus, queryPaymentStatus } from "../api/mpesaApi";
 // Load ../api/tourApi so this module can use its exported dependencies.
 import { getTourById } from "../api/tourApi";
 // Load ../api/settingsApi so this module can use its exported dependencies.
@@ -106,6 +106,7 @@ export default function Checkout() {
   const [paymentAmount, setPaymentAmount] = useState("");
   // Declare [paymentState, setPaymentState] for use by the surrounding module or function.
   const [paymentState, setPaymentState] = useState(null);
+  const [reconcilingPayment, setReconcilingPayment] = useState(false);
   // Declare [selectedPaymentMethod, setSelectedPaymentMethod] for use by the surrounding module or function.
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("MPESA");
 
@@ -421,13 +422,35 @@ export default function Checkout() {
       // Check the condition (!cancelled && attempts < 60) and run the matching branch.
       if (!cancelled && attempts < 60) timer = window.setTimeout(poll, 3000);
       // Check the condition (!cancelled && attempts >= 60) and run the matching branch.
-      if (!cancelled && attempts >= 60) setPaymentState((current) => ({ ...current, status: "timeout", message: "Payment confirmation is taking longer than expected. Check your booking or retry." }));
+      if (!cancelled && attempts >= 60) setPaymentState((current) => ({ ...current, status: "timeout", message: "Payment confirmation is taking longer than expected. Check the existing request with Daraja before starting another payment." }));
     };
     // Perform the side effect or state update expressed on the following line.
     poll();
     // Return the expression shown below to the caller.
     return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
   }, [paymentState?.checkoutRequestId, paymentState?.status]);
+
+  const reconcileMpesaPayment = async () => {
+    if (!paymentState?.checkoutRequestId || reconcilingPayment) return;
+    setReconcilingPayment(true);
+    try {
+      const response = await queryPaymentStatus(paymentState.checkoutRequestId);
+      const data = response?.data || response || {};
+      const status = String(data.paymentStatus || data.payment?.status || "pending").toLowerCase();
+      setPaymentState((current) => ({
+        ...current,
+        status,
+        message: status === "pending"
+          ? "Daraja has not provided enough evidence to confirm this payment yet. Keep this request open; do not start another payment."
+          : data.payment?.failureReason || current.message,
+        mpesaReceiptNumber: data.payment?.mpesaReceiptNumber || current.mpesaReceiptNumber,
+      }));
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Unable to reconcile this M-Pesa request yet.");
+    } finally {
+      setReconcilingPayment(false);
+    }
+  };
 
   // Declare createBookingMutation for use by the surrounding module or function.
   const createBookingMutation = useMutation({
@@ -584,7 +607,7 @@ export default function Checkout() {
           <Detail label="Pickup time" value={pickupTime || "Select below"} />
         </section>
 
-        {paymentState && <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-bold">{successful ? "Payment successful" : paymentState.status === "pending" ? selectedPaymentMethod === "MPESA" ? "Waiting for M-Pesa payment" : "Payment pending" : "Payment failed"}</h2><p className="mt-2 text-slate-700">{paymentState.message}</p>{paymentState.status === "pending" && selectedPaymentMethod === "MPESA" && <p className="mt-3 font-bold text-amber-800">Check your phone and enter your M-Pesa PIN.</p>}{paymentState.status === "pending" && selectedPaymentMethod === "BANK_TRANSFER" && settings.bankInstructions && <p className="mt-3 whitespace-pre-line text-amber-950">{settings.bankInstructions}</p>}{paymentState.status === "pending" && selectedPaymentMethod === "CASH" && <p className="mt-3 whitespace-pre-line text-amber-950">{settings.cashInstructions} {settings.cashCollectionLocation}</p>}{paymentState.mpesaReceiptNumber && <p className="mt-2 text-sm font-semibold">M-Pesa receipt: {paymentState.mpesaReceiptNumber}</p>}{paymentState.status === "pending" && paymentState.bookingId && <button type="button" onClick={() => navigate(`/bookings/${paymentState.bookingId}`)} className="mt-4 rounded-xl border border-amber-700 px-5 py-3 font-bold text-amber-900">View booking status</button>}{successful && <button type="button" onClick={() => navigate(`/bookings/${paymentState.bookingId}`)} className="mt-4 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">View Booking & Remaining Balance</button>}{["failed", "cancelled", "timeout"].includes(paymentState.status) && <button type="button" onClick={() => setPaymentState(null)} className="mt-4 rounded-xl bg-amber-600 px-5 py-3 font-bold text-white">Retry Payment</button>}</section>}
+        {paymentState && <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-bold">{successful ? "Payment successful" : paymentState.status === "timeout" ? "Payment confirmation delayed" : paymentState.status === "pending" ? selectedPaymentMethod === "MPESA" ? "Waiting for M-Pesa payment" : "Payment pending" : "Payment failed"}</h2><p className="mt-2 text-slate-700">{paymentState.message}</p>{paymentState.status === "pending" && selectedPaymentMethod === "MPESA" && <p className="mt-3 font-bold text-amber-800">Check your phone and enter your M-Pesa PIN.</p>}{paymentState.status === "pending" && selectedPaymentMethod === "BANK_TRANSFER" && settings.bankInstructions && <p className="mt-3 whitespace-pre-line text-amber-950">{settings.bankInstructions}</p>}{paymentState.status === "pending" && selectedPaymentMethod === "CASH" && <p className="mt-3 whitespace-pre-line text-amber-950">{settings.cashInstructions} {settings.cashCollectionLocation}</p>}{paymentState.mpesaReceiptNumber && <p className="mt-2 text-sm font-semibold">M-Pesa receipt: {paymentState.mpesaReceiptNumber}</p>}{paymentState.status === "pending" && paymentState.bookingId && <button type="button" onClick={() => navigate(`/bookings/${paymentState.bookingId}`)} className="mt-4 rounded-xl border border-amber-700 px-5 py-3 font-bold text-amber-900">View booking status</button>}{successful && <button type="button" onClick={() => navigate(`/bookings/${paymentState.bookingId}`)} className="mt-4 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">View Booking & Remaining Balance</button>}{paymentState.status === "timeout" && paymentState.checkoutRequestId && <button type="button" disabled={reconcilingPayment} onClick={reconcileMpesaPayment} className="mt-4 rounded-xl bg-amber-700 px-5 py-3 font-bold text-white disabled:opacity-60">{reconcilingPayment ? "Checking Daraja…" : "Check payment status"}</button>}{["failed", "cancelled"].includes(paymentState.status) && <button type="button" onClick={() => setPaymentState(null)} className="mt-4 rounded-xl bg-amber-600 px-5 py-3 font-bold text-white">Retry Payment</button>}</section>}
 
         {showCheckoutForm && <form onSubmit={submit} className="mt-6 space-y-5">
           <Field label="Travel date" required><input type="date" value={travelDate} min={dateRange.min || undefined} max={dateRange.max || undefined} onChange={(e) => setTravelDate(e.target.value)} className="w-full rounded-xl border p-3 text-base touch-manipulation" required /></Field>

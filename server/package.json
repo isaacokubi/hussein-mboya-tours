@@ -40,6 +40,8 @@
     "repair:global-media": "node scripts/repairGlobalMedia.js",
     "repair:financial-reconciliation": "node scripts/repairFinancialReconciliation.js",
     "test": "node --test tests/*.js",
+    "test:mpesa": "node --test tests/mpesa*.test.js tests/*Mpesa*.test.js tests/paymentFinancialIntegrity.test.js tests/hospitalityPaymentLifecycleIntegration.test.js tests/subscriptionBillingIntegrity.test.js",
+    "test:mpesa:sandbox": "node scripts/runMpesaSandboxAcceptance.js",
     "audit:mongodb": "node scripts/mongodb-application-audit.js",
     "migrate:booking-ledger": "node scripts/migrateBookingPaymentLedger.js",
     "test:tour-domain": "node --test tests/tourDomainIntegrity.test.js",
