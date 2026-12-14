@@ -17,7 +17,7 @@ import {
 } from "../scripts/repairHusseindbTenantCatalogues.js";
 
 // Declare approvedUri for use by the surrounding module or function.
-const approvedUri = "mongodb+srv://repair-user:unused-password@cluster0.cdtxzts.mongodb.net/husseindb?retryWrites=true&w=majority";
+const approvedUri = "mongodb+srv://cluster0.cdtxzts.mongodb.net/husseindb";
 // Declare confirm for use by the surrounding module or function.
 const confirm = { CONFIRM_HUSSEINDB_CATALOGUE_REPAIR: "YES", NODE_ENV: "maintenance" };
 
@@ -31,7 +31,7 @@ test("only the explicitly confirmed husseindb Atlas target is accepted", () => {
   // Perform the side effect or state update expressed on the following line.
   assert.throws(() => assertSafeTarget(approvedUri, {}), /CONFIRM_HUSSEINDB_CATALOGUE_REPAIR/);
   // Perform the side effect or state update expressed on the following line.
-  assert.throws(() => assertSafeTarget(approvedUri.replace("/husseindb?", "/global_tours_test?"), confirm), /Refusing to write outside husseindb/);
+  assert.throws(() => assertSafeTarget(approvedUri.replace("/husseindb", "/global_tours_test"), confirm), /Refusing to write outside husseindb/);
   // Perform the side effect or state update expressed on the following line.
   assert.throws(() => assertSafeTarget(approvedUri.replace("cluster0.cdtxzts.mongodb.net", "other.mongodb.net"), confirm), /Refusing to write outside husseindb/);
 });

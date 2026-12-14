@@ -26,11 +26,13 @@ jobs:
       - name: Apply isolated npm audit remediations
         shell: bash
         run: |
-          set -euo pipefail
-          (cd server && npm audit fix --force --ignore-scripts || true)
-          (cd client && npm audit fix --force --ignore-scripts || true)
-          (cd client && npm uninstall depcheck vite-plugin-pwa workbox-build --save-dev --ignore-scripts)
-          (cd client && npm audit fix --ignore-scripts || true)
+          set +e
+          (cd server && npm audit fix --package-lock-only --ignore-scripts)
+          server_fix_status=$?
+          (cd client && npm audit fix --package-lock-only --ignore-scripts)
+          client_fix_status=$?
+          set -e
+          echo "Lockfile-only compatible remediation statuses: server=${server_fix_status}, client=${client_fix_status}"
       - name: Generate post-remediation audit reports
         shell: bash
         run: |
@@ -45,13 +47,28 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           for (const file of ["server-npm-audit-after.json", "client-npm-audit-after.json"]) {
-            const report = JSON.parse(fs.readFileSync(file, "utf8"));
+            const contents = fs.readFileSync(file, "utf8");
+            let report;
+            try { report = JSON.parse(contents); }
+            catch (error) { throw new Error(`${file} is not valid npm audit JSON: ${error.message}`); }
             const vulnerabilities = report.metadata?.vulnerabilities || {};
-            console.log(JSON.stringify({file, vulnerabilities, affected: Object.keys(report.vulnerabilities || {})}, null, 2));
-            if (Number(vulnerabilities.total || 0) > 0) {
-              process.exitCode = 1;
-            }
+            const advisories = Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({name, severity:item.severity, via:item.via, range:item.range, fixAvailable:item.fixAvailable}));
+            console.log(JSON.stringify({file, vulnerabilities, advisories}, null, 2));
           }
+          NODE
+      - name: Fail explicitly when audit findings remain
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          let total = 0;
+          for (const file of ["server-npm-audit-after.json", "client-npm-audit-after.json"]) {
+            const report = JSON.parse(fs.readFileSync(file, "utf8"));
+            const count = Number(report.metadata?.vulnerabilities?.total || 0);
+            console.log(`${file}: ${count} remaining vulnerability finding(s)`);
+            total += count;
+          }
+          if (total > 0) process.exitCode = 1;
           NODE
       - name: Validate remediated server and client dependency trees
         shell: bash

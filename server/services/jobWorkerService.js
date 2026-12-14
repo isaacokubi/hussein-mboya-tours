@@ -13,6 +13,7 @@ import { processEtimsInvoiceJob } from "./etimsService.js";
 import { processEtimsNoteJob } from "./etimsNoteService.js";
 // Load ./webhookDeliveryService.js so this module can use its exported dependencies.
 import { deliverWebhookJob } from "./webhookDeliveryService.js";
+import { processOneMpesaCallbackEvent } from "./mpesaCallbackWorker.js";
 
 // Declare WORKER_ID for use by the surrounding module or function.
 const WORKER_ID = `${process.pid}-${crypto.randomBytes(6).toString("hex")}`;
@@ -111,8 +112,9 @@ export function startJobWorker() {
 
     // Run this operation with a dedicated error-handling path for failures.
     try {
+      const callbackProcessed = await processOneMpesaCallbackEvent();
       // Declare processed for use by the surrounding module or function.
-      const processed = await processOneJob();
+      const processed = callbackProcessed || await processOneJob();
       // Perform the side effect or state update expressed on the following line.
       consecutiveErrors = 0;
       // Perform the side effect or state update expressed on the following line.

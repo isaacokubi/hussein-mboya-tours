@@ -104,11 +104,16 @@ test("subscription callback verifies tenant, amount and receipt before activatio
 });
 
 // Perform the side effect or state update expressed on the following line.
-test("M-Pesa callback route resolves tenant context and verifies integrity", () => {
+test("M-Pesa callback route durably captures events for tenant resolution and integrity verification", () => {
   // Declare routes for use by the surrounding module or function.
   const routes = read("routes/mpesaRoutes.js");
   // Perform the side effect or state update expressed on the following line.
-  assert.match(routes, /router\.post\("\/callback", validateMpesaCallbackPayload, resolveMpesaCallbackTenant, verifyMpesaCallbackIntegrity, subscriptionMpesaCallback\)/);
+  assert.match(routes, /router\.post\("\/callback", receiveMpesaCallback\)/);
+  const inbox = read("controllers/mpesaCallbackInboxController.js");
+  const worker = read("services/mpesaCallbackWorker.js");
+  assert.match(inbox, /persistMpesaCallback\(req\.body\)/);
+  assert.match(worker, /resolveMpesaCallbackTenant/);
+  assert.match(worker, /verifyMpesaCallbackIntegrity/);
 });
 
 // Perform the side effect or state update expressed on the following line.

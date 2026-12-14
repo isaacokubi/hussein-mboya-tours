@@ -23,6 +23,7 @@ import { getUsers, updateUserStatus, deleteUser, createStaffAccount } from "../c
 // Load ../controllers/adminUserProfileController.js so this module can use its exported dependencies.
 import { updateUserProfile } from "../controllers/adminUserProfileController.js";
 import { getMpesaSandboxBookingCandidates } from "../controllers/mpesaSandboxBookingLookupController.js";
+import { listMpesaCallbackEvents, replayMpesaCallbackEvent } from "../controllers/mpesaCallbackInboxController.js";
 
 // Declare router for use by the surrounding module or function.
 const router = express.Router();
@@ -42,6 +43,8 @@ router.get("/revenue/analytics", getRevenueAnalytics);
 
 /* Read-only candidate lookup; inherits protect, tenant resolution and admin authorization. */
 router.get("/bookings/mpesa-sandbox-candidates", getMpesaSandboxBookingCandidates);
+router.get("/payments/mpesa/callback-events", listMpesaCallbackEvents);
+router.post("/payments/mpesa/callback-events/:eventId/replay", replayMpesaCallbackEvent);
 
 /* Booking finance operations */
 // Perform the side effect or state update expressed on the following line.
