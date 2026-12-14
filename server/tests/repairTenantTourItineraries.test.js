@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { assertItineraryRepairTarget, buildCorrectedItinerary, EXPECTED_TENANTS, getEffectiveTourDuration, getTourDurationOverride } from "../scripts/repairTenantTourItineraries.js";
 
 // Declare approvedUri for use by the surrounding module or function.
-const approvedUri = "mongodb+srv://repair-user:unused-password@cluster0.cdtxzts.mongodb.net/husseindb?retryWrites=true&w=majority";
+const approvedUri = "mongodb+srv://cluster0.cdtxzts.mongodb.net/husseindb";
 // Declare confirm for use by the surrounding module or function.
 const confirm = { CONFIRM_TENANT_ITINERARY_REPAIR: "YES", NODE_ENV: "maintenance" };
 
@@ -20,7 +20,7 @@ test("only explicitly confirmed husseindb Atlas target is accepted", () => {
   // Perform the side effect or state update expressed on the following line.
   assert.throws(() => assertItineraryRepairTarget(approvedUri, {}), /CONFIRM_TENANT_ITINERARY_REPAIR/);
   // Perform the side effect or state update expressed on the following line.
-  assert.throws(() => assertItineraryRepairTarget(approvedUri.replace("/husseindb?", "/global_tours_test?"), confirm), /Refusing to write outside husseindb/);
+  assert.throws(() => assertItineraryRepairTarget(approvedUri.replace("/husseindb", "/global_tours_test"), confirm), /Refusing to write outside husseindb/);
   // Perform the side effect or state update expressed on the following line.
   assert.throws(() => assertItineraryRepairTarget(approvedUri.replace("cluster0.cdtxzts.mongodb.net", "other.mongodb.net"), confirm), /Refusing to write outside husseindb/);
 });

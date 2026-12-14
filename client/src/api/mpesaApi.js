@@ -20,6 +20,12 @@ export const checkPaymentStatus = async (checkoutRequestId) => {
   return response.data;
 };
 
+// Reconcile an uncertain persisted attempt with Daraja; this does not initiate a new charge.
+export const queryPaymentStatus = async (checkoutRequestId) => {
+  const response = await api.get(`/mpesa/query/${encodeURIComponent(checkoutRequestId)}`);
+  return response.data;
+};
+
 // Declare verifyPayment for use by the surrounding module or function.
 export const verifyPayment = async (bookingId) => {
   // Declare response for use by the surrounding module or function.

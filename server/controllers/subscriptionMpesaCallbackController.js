@@ -7,6 +7,7 @@ import SubscriptionPayment from "../models/SubscriptionPayment.js";
 import { activateTenantSubscription } from "../services/tenantSubscriptionService.js";
 // Load ./mpesaController.js so this module can use its exported dependencies.
 import { mpesaCallback } from "./mpesaController.js";
+import { normalizePhoneNumber } from "../services/mpesaService.js";
 
 // Declare resolvedTenantId for use by the surrounding module or function.
 const resolvedTenantId = (req) => String(req.tenantId || req.tenant?.tenantId || req.tenant?.id || "").trim();
@@ -34,6 +35,10 @@ export const subscriptionMpesaCallback = async (req, res) => {
     // Check the condition (["completed", "failed", "cancelled"].includes(payment.status)) and run the matching branch.
     if (["completed", "failed", "cancelled"].includes(payment.status)) return res.json({ ResultCode: 0, ResultDesc: "Already processed" });
 
+    // Store the verified provider callback before applying subscription state changes.
+    payment.metadata = { ...(payment.metadata || {}), callbackResponse: stkCallback, callbackReceivedAt: new Date() };
+    await payment.save();
+
     // Declare resultCode for use by the surrounding module or function.
     const resultCode = Number(stkCallback?.ResultCode);
     // Check the condition (resultCode !== 0) and run the matching branch.
@@ -58,12 +63,15 @@ export const subscriptionMpesaCallback = async (req, res) => {
     const paidAmount = Number(value("Amount"));
     // Declare receipt for use by the surrounding module or function.
     const receipt = String(value("MpesaReceiptNumber") || "").trim();
+    const receivedPhone = String(value("PhoneNumber") || "").trim();
+    let phoneMatches = false;
+    try { phoneMatches = Boolean(receivedPhone) && normalizePhoneNumber(receivedPhone) === normalizePhoneNumber(payment.phoneNumber || ""); } catch {}
     // Check the condition (!Number.isFinite(paidAmount) || Math.round(paidAmount) !== Math.round() and run the matching branch.
-    if (!Number.isFinite(paidAmount) || Math.round(paidAmount) !== Math.round(payment.amount) || !receipt) {
+    if (!Number.isFinite(paidAmount) || Math.round(paidAmount) !== Math.round(payment.amount) || !receipt || !phoneMatches) {
       // Perform the side effect or state update expressed on the following line.
       payment.status = "failed";
       // Perform the side effect or state update expressed on the following line.
-      payment.failureReason = !receipt ? "M-Pesa callback did not contain a receipt number." : `Payment amount mismatch. Expected ${payment.amount}, received ${paidAmount}.`;
+      payment.failureReason = !receipt ? "M-Pesa callback did not contain a receipt number." : !phoneMatches ? "M-Pesa callback phone number did not match the initiated payment attempt." : `Payment amount mismatch. Expected ${payment.amount}, received ${paidAmount}.`;
       // Perform the side effect or state update expressed on the following line.
       payment.metadata = { ...(payment.metadata || {}), callbackResponse: stkCallback };
       // Perform the side effect or state update expressed on the following line.
@@ -95,7 +103,7 @@ export const subscriptionMpesaCallback = async (req, res) => {
   } catch (error) {
     // Perform the side effect or state update expressed on the following line.
     console.error("SUBSCRIPTION MPESA CALLBACK ERROR:", { code: error?.code || "CALLBACK_PROCESSING_FAILED" });
-    // Return the result of res.json() to the caller.
-    return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+    // Acknowledge only after persistence and activation succeed so Daraja can retry transient failures.
+    return res.status(503).json({ ResultCode: 1, ResultDesc: "Callback processing failed; retry delivery." });
   }
 };

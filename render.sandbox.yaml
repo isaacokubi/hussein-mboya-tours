@@ -1,0 +1,58 @@
+# Separate Render Blueprint for genuine Daraja Sandbox acceptance.
+# Deploy this file as its own Blueprint/service. It deliberately points at the
+# already isolated Atlas test database and never references the production DB.
+services:
+  - type: web
+    name: hussein-mboya-tours-sandbox-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEPLOYMENT_ENV
+        value: staging
+      - key: STAGING_DATABASE_NAME
+        value: global_tours_test
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_SERVER_SELECTION_TIMEOUT_MS
+        value: 10000
+      - key: MONGODB_STARTUP_MIGRATION_TIMEOUT_MS
+        value: 60000
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CLIENT_URL
+        fromService:
+          name: hussein-mboya-tours-sandbox-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: CLIENT_ORIGINS
+        fromService:
+          name: hussein-mboya-tours-sandbox-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: PLATFORM_HOST
+        fromService:
+          name: hussein-mboya-tours-sandbox-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: ALLOW_SINGLE_TENANT_DEV_FALLBACK
+        value: false
+      - key: ALLOW_GLOBAL_MPESA_FALLBACK
+        value: false
+      - key: MFA_DEV_MODE
+        value: false
+      - key: PAYMENT_CREDENTIAL_ENCRYPTION_KEY
+        sync: false
+      - key: WEBHOOK_SECRET_KEY
+        sync: false
+      - key: MPESA_ENVIRONMENT
+        value: sandbox
+      - key: MPESA_SANDBOX_BASE_URL
+        value: https://sandbox.safaricom.co.ke

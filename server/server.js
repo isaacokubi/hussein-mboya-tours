@@ -37,6 +37,7 @@ import { startDataRetentionScheduler } from "./services/dataRetentionService.js"
 import { startComplianceExpiryScheduler } from "./services/complianceExpiryService.js";
 // Load ./bootstrap/invoiceIndexMigration.js so this module can use its exported dependencies.
 import { migrateInvoiceIndexes } from "./bootstrap/invoiceIndexMigration.js";
+import { migrateMpesaCallbackInboxIndexes } from "./bootstrap/mpesaCallbackInboxIndexMigration.js";
 // Load ./startup/readiness.js so this module can use its exported dependencies.
 import { setStartupPhase } from "./startup/readiness.js";
 // Load ./scripts/stagingQaStartupSeed.js so this module can use its exported dependencies.
@@ -220,6 +221,7 @@ const initializeDatabase = async () => {
       await runStagingQaStartupSeed();
       // Perform the side effect or state update expressed on the following line.
       await withTimeout(migrateInvoiceIndexes, STARTUP_MIGRATION_TIMEOUT_MS, "Invoice index migration");
+      await withTimeout(migrateMpesaCallbackInboxIndexes, STARTUP_MIGRATION_TIMEOUT_MS, "M-Pesa callback inbox index migration");
       // Check the condition (shuttingDown) and run the matching branch.
       if (shuttingDown) return;
       // Perform the side effect or state update expressed on the following line.

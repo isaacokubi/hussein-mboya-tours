@@ -324,7 +324,7 @@ const statusBooking = (overrides = {}) => ({
 });
 
 // Declare makeStatusHandler for use by the surrounding module or function.
-const makeStatusHandler = ({ payment = statusPayment(), booking = statusBooking(), providerResponse = { ResultCode: 0 }, failPayment } = {}) => {
+const makeStatusHandler = ({ payment = statusPayment(), booking = statusBooking(), providerResponse = { ResultCode: 0 }, failPayment, providerConfig = null } = {}) => {
   // Declare calls for use by the surrounding module or function.
   const calls = { tenant: 0, lookups: 0, provider: 0, failures: [] };
   // Declare handlers for use by the surrounding module or function.
@@ -336,7 +336,8 @@ const makeStatusHandler = ({ payment = statusPayment(), booking = statusBooking(
     // Implement the findBooking method for this class.
     async findBooking(req, foundPayment) { assert.equal(foundPayment, payment); return booking; },
     // Implement the queryProvider method for this class.
-    async queryProvider(checkoutRequestID) { calls.provider += 1; calls.providerCheckoutRequestID = checkoutRequestID; return providerResponse; },
+    async queryProvider(checkoutRequestID, config) { calls.provider += 1; calls.providerCheckoutRequestID = checkoutRequestID; calls.providerConfig = config; return providerResponse; },
+    async getProviderConfig(options) { calls.providerConfigOptions = options; return providerConfig; },
     // Implement the failPayment method for this class.
     async failPayment(args) { calls.failures.push(args); if (failPayment) await failPayment(args); },
     now: () => new Date("2026-11-10T12:00:00.000Z"),
@@ -371,6 +372,19 @@ test("M-Pesa status query keeps local payment pending until callback receipt met
   assert.equal(payment.saves, 1);
   // Perform the side effect or state update expressed on the following line.
   assert.equal(calls.providerCheckoutRequestID, "ws_CO_status");
+});
+
+test("Daraja reconciliation uses the payment's pinned environment and excludes raw provider responses", async () => {
+  const pinnedConfig = { environment: "sandbox", consumerSecret: "must-not-be-returned" };
+  const payment = statusPayment({ providerEnvironment: "sandbox", phoneNumber: "254712345678", providerQueryResponse: { sensitive: true } });
+  const { queryMpesaPayment, calls } = makeStatusHandler({ payment, providerConfig: pinnedConfig });
+  const state = statusResponse();
+  await queryMpesaPayment({ params: { checkoutRequestId: "ws_CO_pinned" }, user: { _id: "customer-1" } }, state.res, (error) => { throw error; });
+  assert.deepEqual(calls.providerConfigOptions, { environment: "sandbox", allowDisabled: true });
+  assert.equal(calls.providerConfig, pinnedConfig);
+  assert.equal(state.body.data.payment.phoneNumber, "25471••••78");
+  assert.equal("providerQueryResponse" in state.body.data.payment, false);
+  assert.equal(JSON.stringify(state.body).includes("must-not-be-returned"), false);
 });
 
 // Perform the side effect or state update expressed on the following line.

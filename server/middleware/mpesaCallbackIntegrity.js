@@ -28,8 +28,8 @@ export const validateMpesaCallbackPayload = (req, res, next) => {
 
 // Declare createVerifyMpesaCallbackIntegrity for use by the surrounding module or function.
 export const createVerifyMpesaCallbackIntegrity = ({
-  findPayment = (filter) => Payment.findOne(filter).select("_id providerEnvironment").lean(),
-  findSubscriptionPayment = (filter) => SubscriptionPayment.findOne(filter).select("_id").lean(),
+  findPayment = (filter) => Payment.findOne(filter).select("_id providerEnvironment merchantRequestID merchantRequestId").lean(),
+  findSubscriptionPayment = (filter) => SubscriptionPayment.findOne(filter).select("_id merchantRequestID").lean(),
   providerQuery = queryStkPush,
   legacyConfigCheck = hasLegacyMpesaConfig,
   legacyConfig = mpesaConfig,
@@ -61,6 +61,12 @@ export const createVerifyMpesaCallbackIntegrity = ({
     if (!payment && !subscriptionPayment) {
       // Return the result of res.status(400).json() to the caller.
       return res.status(400).json({ ResultCode: 1, ResultDesc: "Unknown CheckoutRequestID." });
+    }
+
+    const expectedMerchantRequestID = String(payment?.merchantRequestID || payment?.merchantRequestId || subscriptionPayment?.merchantRequestID || "").trim();
+    const callbackMerchantRequestID = String(callback.MerchantRequestID || callback.merchantRequestID || "").trim();
+    if (expectedMerchantRequestID && callbackMerchantRequestID !== expectedMerchantRequestID) {
+      return res.status(409).json({ ResultCode: 1, ResultDesc: "M-Pesa callback MerchantRequestID did not match the stored attempt." });
     }
 
     // Declare config for use by the surrounding module or function.

@@ -16,11 +16,31 @@ const root = path.resolve(process.cwd());
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 // Perform the side effect or state update expressed on the following line.
-test("M-Pesa callback is tenant-resolved and integrity-protected before processing", () => {
+test("M-Pesa callback is durably captured before asynchronous tenant resolution and integrity checks", () => {
   // Declare routes for use by the surrounding module or function.
   const routes = read("routes/mpesaRoutes.js");
   // Perform the side effect or state update expressed on the following line.
-  assert.match(routes, /router\.post\("\/callback", validateMpesaCallbackPayload, resolveMpesaCallbackTenant, verifyMpesaCallbackIntegrity, subscriptionMpesaCallback\)/);
+  assert.match(routes, /router\.post\("\/callback", receiveMpesaCallback\)/);
+  const inbox = read("controllers/mpesaCallbackInboxController.js");
+  assert.match(inbox, /persistMpesaCallback\(req\.body\)/);
+  assert.match(inbox, /status\(503\)\.json\(\{ ResultCode: 1, ResultDesc: "Callback was not durably recorded\."/);
+  assert.match(inbox, /status\(200\)\.json\(\{ ResultCode: 0, ResultDesc: event\.state/);
+});
+
+test("booking and subscription callbacks persist provider payloads and return retryable errors on processing failures", () => {
+  const bookingController = read("controllers/mpesaController.js");
+  const subscriptionController = read("controllers/subscriptionMpesaCallbackController.js");
+  assert.match(bookingController, /payment\.callbackResponse=stkCallback; payment\.callbackReceivedAt=payment\.callbackReceivedAt\|\|new Date\(\); await payment\.save\(\)/);
+  assert.match(bookingController, /Callback processing failed; retry delivery/);
+  assert.match(subscriptionController, /callbackReceivedAt: new Date\(\)/);
+  assert.match(subscriptionController, /Callback processing failed; retry delivery/);
+  assert.doesNotMatch(bookingController, /catch\(error\)\{console\.error\("MPESA CALLBACK ERROR:"[^}]+return res\.json\(\{ResultCode:0/);
+  assert.doesNotMatch(subscriptionController, /catch \(error\)[\s\S]*?return res\.json\(\{ ResultCode: 0, ResultDesc: "Accepted" \}\)/);
+});
+
+test("successful callbacks with a mismatched customer phone cannot confirm tour bookings", () => {
+  const bookingController = read("controllers/mpesaController.js");
+  assert.match(bookingController, /callback\.state==="missing_receipt"\|\|callback\.state==="phone_mismatch"\)\{await failBookingPayment/);
 });
 
 // Perform the side effect or state update expressed on the following line.
